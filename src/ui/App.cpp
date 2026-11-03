@@ -22,6 +22,7 @@
 #include <ScrollView.h>
 #include <TextView.h>
 #include <TranslatorRoster.h>
+#include <cstring>
 #include <ctime>
 #include <sys/stat.h>
 #include <thread>
@@ -43,7 +44,13 @@ const uint32 kMsgKillSwitchConfirmed = 'kico';
 const uint32 kMsgRetryLoad = 'rtld';
 
 const char kReleaseNotes[] =
-    "What's new (0.1.0)\n\n"
+    "What's new (0.1.0 alpha 4)\n\n"
+    "- Follows the Proton VPN Linux app 4.19.0 (API core 6.1.1).\n"
+    "- Settings only store what you change; the rest follows the defaults for your "
+    "plan (NetShield).\n"
+    "- The kill switch lets DHCP through, so the computer keeps its network address.\n"
+    "- Error messages show their title; typing a new custom DNS address hides the error.\n"
+    "\n0.1.0\n\n"
     "- First release of Proton VPN for air/OS: a native port of the Proton VPN Linux app "
     "(GTK app 4.18.7, API core 5.8.7).\n"
     "- Sign in with two-factor codes, server list with countries, cities and Secure Core, "
@@ -295,10 +302,17 @@ void ProtonApp::AutoConnect()
 
 void ProtonApp::ShowAlert(const char* title, const char* text)
 {
-    BAlert* alert = new BAlert(title, text, "OK", nullptr, nullptr, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+    // As the GTK app's error dialog (4.19): the title in bold above the message.
+    BString message(title);
+    message << "\n\n" << text;
+    BAlert* alert = new BAlert(title, message.String(), "OK", nullptr, nullptr, B_WIDTH_AS_USUAL,
+        B_WARNING_ALERT);
     alert->SetFlags(alert->Flags() | B_CLOSE_ON_ESCAPE);
-    BString windowTitle(title);
-    alert->SetTitle(windowTitle.String());
+    alert->SetTitle(title);
+    BTextView* view = alert->TextView();
+    view->SetStylable(true);
+    BFont bold(be_bold_font);
+    view->SetFontAndColor(0, strlen(title), &bold, B_FONT_FAMILY_AND_STYLE);
     alert->Go(nullptr);
 }
 

@@ -37,6 +37,7 @@ enum {
     kMsgIpv6 = 'se6',
     kMsgCustomDns = 'secd',
     kMsgAddDns = 'sead',
+    kMsgDnsEntryChanged = 'sedt',
     kMsgRemoveDns = 'serd',
     kMsgAutoConnect = 'seac',
     kMsgStartMinimized = 'sesm',
@@ -150,6 +151,8 @@ SettingsWindow::SettingsWindow(BWindow* parent)
     fCustomDns = new BCheckBox("custom dns", "", new BMessage(kMsgCustomDns));
     fDnsList = new BListView("dns list");
     fDnsEntry = new BTextControl("dns entry", nullptr, "", new BMessage(kMsgAddDns));
+    // As the GTK app (4.19), typing hides the invalid address error.
+    fDnsEntry->SetModificationMessage(new BMessage(kMsgDnsEntryChanged));
     fDnsError = new BStringView("dns error", "");
     BScrollView* dnsScroll = new BScrollView("dns scroll", fDnsList, 0, false, true);
     dnsScroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, be_plain_font->Size() * 6));
@@ -501,6 +504,9 @@ void SettingsWindow::MessageReceived(BMessage* message)
                 Notify(kReconnectText);
             break;
         }
+        case kMsgDnsEntryChanged:
+            fDnsError->SetText("");
+            break;
         case kMsgRemoveDns: {
             int32 index = fDnsList->CurrentSelection();
             if (index < 0)

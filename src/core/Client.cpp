@@ -637,29 +637,33 @@ ApiResult Client::FetchLocation()
 
 Settings Client::GetSettings() const
 {
+    int tier = UserTier();
     {
         std::lock_guard<std::mutex> lock(fLock);
-        if (fSettingsLoaded)
-            return fSettings;
+        if (fSettingsLoaded) {
+            Settings settings = fSettings;
+            settings.ApplyDefaults(tier);
+            return settings;
+        }
     }
     std::string text;
-    int tier = UserTier();
-    Settings settings = Settings::Default(tier);
-    bool exists = ReadFile(fPaths.settingsDirectory + "/settings.json", text);
-    if (exists)
+    Settings settings;
+    if (ReadFile(fPaths.settingsDirectory + "/settings.json", text))
         settings = Settings::FromJson(ParseJson(text), tier);
+    // Only the chosen values are final: the defaults follow the plan, which may
+    // not be known yet or change later.
     std::lock_guard<std::mutex> lock(fLock);
-    // Defaults depend on the tier, so only a stored file is final.
-    if (exists) {
-        fSettings = settings;
-        fSettingsLoaded = true;
-    }
+    fSettings = settings;
+    fSettingsLoaded = true;
+    settings.ApplyDefaults(tier);
     return settings;
 }
 
 
-void Client::SetSettings(const Settings& settings)
+void Client::SetSettings(const Settings& changed)
 {
+    Settings settings = changed;
+    settings.MarkChanged(GetSettings());
     {
         std::lock_guard<std::mutex> lock(fLock);
         fSettings = settings;

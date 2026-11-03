@@ -208,6 +208,59 @@ static void TestWireGuard()
 }
 
 
+// Sparse settings (API core 6.0): only chosen values are stored, the rest
+// follow the plan's defaults; full files of older versions still read.
+static void TestSettings()
+{
+    // No file: the defaults, nothing to store.
+    Settings free = Settings::FromJson(Json::object(), kTierFree);
+    CHECK_EQ(free.protocol, std::string(kProtocolWireGuard));
+    CHECK_EQ(free.features.netshield, (int)kNetShieldOff);
+    CHECK(free.features.vpnAccelerator);
+    CHECK(free.ipv6);
+    CHECK_EQ(free.ToJson(), Json::object());
+    CHECK_EQ(Settings::FromJson(Json::object(), kTierPlus).features.netshield,
+        (int)kNetShieldMalware);
+
+    // A choice is stored even when it equals the default; the rest follows the
+    // plan when it changes.
+    Settings changed = free;
+    changed.protocol = kProtocolOpenVpnTcp;
+    changed.features.vpnAccelerator = true;
+    changed.MarkChanged(free);
+    CHECK_EQ(changed.ToJson(), Json::parse(R"({"protocol": "openvpn-tcp"})"));
+    Settings reloaded = Settings::FromJson(changed.ToJson(), kTierPlus);
+    CHECK_EQ(reloaded.protocol, std::string(kProtocolOpenVpnTcp));
+    CHECK_EQ(reloaded.features.netshield, (int)kNetShieldMalware);
+    Json explicitDefault = Json::parse(R"({"features": {"netshield": 0}, "ipv6": true})");
+    Settings kept = Settings::FromJson(explicitDefault, kTierPlus);
+    CHECK_EQ(kept.features.netshield, (int)kNetShieldOff);
+    CHECK_EQ(kept.ToJson(), explicitDefault);
+    kept.ApplyDefaults(kTierFree);
+    CHECK_EQ(kept.features.netshield, (int)kNetShieldOff);
+
+    // A full file (0.1.0~alpha-3 and API core 5) reads back unchanged.
+    Json full = Json::parse(R"({"protocol": "openvpn-udp", "killswitch": 2,
+        "custom_dns": {"enabled": true, "ip_list": [{"ip": "9.9.9.9", "enabled": true}]},
+        "ipv6": false, "anonymous_crash_reports": false,
+        "features": {"netshield": 0, "moderate_nat": true, "vpn_accelerator": false,
+            "port_forwarding": true}})");
+    Settings old = Settings::FromJson(full, kTierPlus);
+    CHECK_EQ(old.ToJson(), full);
+    CHECK_EQ(old.ToFullJson(), full);
+    CHECK_EQ(old.customDns.size(), (size_t)1);
+
+    // Nulls count as unset; unusable values (a protun protocol, which this port
+    // does not have) fall back to the default and are not stored.
+    Json odd = Json::parse(R"({"protocol": "protun-smart", "killswitch": null,
+        "custom_dns": {"ip_list": []}, "features": {"split_tunneling": {"enabled": false}}})");
+    Settings parsed = Settings::FromJson(odd, kTierFree);
+    CHECK_EQ(parsed.protocol, std::string(kProtocolWireGuard));
+    CHECK_EQ(parsed.killSwitch, (int)kKillSwitchOff);
+    CHECK_EQ(parsed.ToJson(), Json::parse(R"({"custom_dns": {"ip_list": []}})"));
+}
+
+
 int main(int argc, char** argv)
 {
     signal(SIGPIPE, SIG_IGN);
@@ -218,6 +271,7 @@ int main(int argc, char** argv)
     TestModulus();
     TestSrp();
     TestWireGuard();
+    TestSettings();
     printf("%d checks, %d failures\n", sChecks, sFailures);
     return sFailures == 0 ? 0 : 1;
 }

@@ -238,7 +238,8 @@ int main(int argc, char** argv)
             account.location.isp.c_str());
         printf("certificate: valid until %lld, refresh at %lld\n", (long long)certificate.notAfter,
             (long long)account.certificate.refreshTime);
-        printf("settings: %s\n", settings.ToJson().dump().c_str());
+        printf("settings: %s\nstored: %s\n", settings.ToFullJson().dump().c_str(),
+            settings.ToJson().dump().c_str());
         auto servers = client.Servers();
         printf("servers: %zu\n", servers ? servers->Size() : (size_t)0);
         return 0;
@@ -295,7 +296,7 @@ int main(int argc, char** argv)
         }
         if (args.size() > 1)
             client.SetSettings(settings);
-        printf("%s\n", client.GetSettings().ToJson().dump(2).c_str());
+        printf("%s\n", client.GetSettings().ToFullJson().dump(2).c_str());
         return 0;
     }
     if (command == "connect") {

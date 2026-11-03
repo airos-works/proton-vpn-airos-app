@@ -1,6 +1,6 @@
 # Proton VPN GTK app: UI and behaviour spec for the Haiku port
 
-Everything below was read from source in `proton-vpn-gtk-app` (release notes say 4.18.7) and `python-proton-vpn-api-core`. Quoted strings are the exact English text. `_X` in a button label is a GTK mnemonic (an underscore before the access-key letter). Strings containing `\n` have line breaks at those points.
+Everything below was read from source in `proton-vpn-gtk-app` (4.18.7, updated for 4.19.0) and `python-proton-vpn-api-core` (5.8.7, updated for 6.1.1). Section 7 lists what changed between those versions. Quoted strings are the exact English text. `_X` in a button label is a GTK mnemonic (an underscore before the access-key letter). Strings containing `\n` have line breaks at those points.
 
 **Some things you asked about do not exist in this app:**
 - There is no "Forgot password" link.
@@ -24,7 +24,7 @@ Everything below was read from source in `proton-vpn-gtk-app` (release notes say
   - "danger": red, used for Disconnect, Cancel and Yes-to-destructive.
   - "secondary": neutral/outlined.
 - **Notification bar.** A strip that slides in at the top of the main window (and of the Settings window, which has its own). It holds one centred, wrapping label and has three styles: error (red), info, success. It hides itself after **10 s**; the bug-report "sending" message uses 60 s. A new message replaces the old one and restarts the timer.
-- **Error dialog.** A modal message box with a bold primary text (the title), a secondary text (the message, which may contain links) and one "OK" button unless other buttons are specified. Only one error dialog exists at a time; a new one replaces the old.
+- **Error dialog.** A modal message box with a bold primary text (the title), a secondary text (the message, which may contain links, and an optional hint in smaller, light text below it) and one "OK" button unless other buttons are specified. Only one error dialog exists at a time; a new one replaces the old. (Up to 4.18.8 the message replaced the title, so only the message showed; 4.19.0 shows both.)
 - **Confirmation dialog.** A modal dialog with the window title set to the dialog title, a wrapped message (about 50 characters wide) and two buttons:
   - "_Yes" (danger style)
   - "_No" (primary style)
@@ -141,7 +141,7 @@ Errors (notification bar):
 ### 1.4 Other windows
 
 - **About** (standard about box). Title "About". Program "Proton VPN Linux Client", the app version, © "Proton AG 2026", GPL-3.0, website https://protonvpn.com labelled "Proton VPN", author "Proton AG", 80 px sign logo.
-- **Release notes.** Title "Release notes", 450×500, modal, scrollable. Parsed from `release_notes.md`: `## ` lines become bold headings (for example "What's new (4.18.7)", "4.18.6"); `- ` lines become selectable, wrapping bullet lines; a blank line ends an entry. 25 px between entries.
+- **Release notes.** Title "Release notes", 450×500, modal, scrollable. Parsed from `release_notes.md`: `## ` lines become bold headings (for example "What's new (4.19.0)", "4.18.8"); `- ` lines become selectable, wrapping bullet lines; a blank line ends an entry. 25 px between entries.
 - **Report an Issue.**
   - Title "Report an Issue", 400×300, modal.
   - Its own notification bar at the top.
@@ -246,7 +246,7 @@ The Disconnected state reached during a reconnect also shows "Unprotected" brief
 
 **On entering Connected,** info messages in the bar:
 - If split tunneling is on: "Split tunneling enabled. Remember to restart affected apps."
-- If the user is free and feature flag `LinuxProtunOnly` is on: "Free-tier launches default to a Proton protocol. Any WireGuard or OpenVPN selection lasts only until the next application restart."
+- If the user is free and feature flag `LinuxProtunOnly` is on: "Free-tier launches default to a Proton protocol. Any WireGuard or OpenVPN selection lasts only until the next application restart." (API core 6.1 dropped that forcing: protun is now only the *default* for free users, under the flag `LinuxProtunDefaultForFree`, see 3.3; the GTK app still shows this text under the old flag.)
 
 ### 2.4 Quick connect block
 
@@ -366,6 +366,7 @@ Expansion state (countries, locations and the Secure Core group) is preserved ac
 - Every setting row has the name on the left, the control right-aligned, and a dim wrapping description below.
 - **Paid-only rows** (when the user's tier is below 1) replace the control with a "VPN Plus" pill button that opens https://protonvpn.com/pricing.
 - Any change is saved immediately. Settings changed elsewhere (for example a conflict resolution) update the open window live.
+- **Sparse settings** (API core 6.0, GTK 4.19): `settings.json` holds only the values the user set; everything else reads as its default when loaded, and tier-dependent defaults (NetShield, the free protocol) are recomputed after login. A value set to its default stays stored. Conflict resolution only writes a setting that actually changes, so it does not pin defaults. Older files that list every value load unchanged.
 - **Reconnect message** (info, Settings bar): "Please establish a new VPN connection for changes to take effect." It appears when:
   - IPv6 is toggled (always).
   - A custom DNS change is made while connected.
@@ -422,6 +423,7 @@ Expansion state (countries, locations and the Secure Core group) is preserved ac
 **Protocol** (combobox, all tiers):
 - Description: "Protocol can only be changed when VPN is disconnected." The row is insensitive while not disconnected.
 - Standard list, in priority order: "WireGuard" (`wireguard`, the default), "OpenVPN (UDP)", "OpenVPN (TCP)".
+- Free users default to `protun-smart` instead (API core 6.1) when feature flag `LinuxProtunDefaultForFree` is on and the protun NetworkManager plugin is installed. A protocol the user chose is kept. (The Haiku port has no protun, so WireGuard stays the default for every plan.)
 - If feature flag `ProTunV1` is on, a checkbox "Use Proton protocols" with a purple-bordered "BETA" tag appears under the row. Checked, the list becomes "Smart", "Wireguard UDP", "Wireguard TCP", "Stealth" (`protun-smart`, `protun-udp`, `protun-tcp`, `protun-tls`) and the first option is selected.
 - Conflict: choosing OpenVPN while split tunneling is on asks "Disable WireGuard?" with "•  This will disable split tunneling.". Cancel reverts the choice to WireGuard.
 
@@ -439,7 +441,7 @@ Expansion state (countries, locations and the Secure Core group) is preserved ac
 - "Connect to Proton VPN using your own domain name servers (DNS)."
 - When on, a panel slides in:
   - Label "Add new server".
-  - An entry plus an "Add" button. Input is validated as IPv4 or IPv6; invalid input shows the red error "Enter a valid IPv4 or IPv6 address".
+  - An entry plus an "Add" button. Input is validated as IPv4 or IPv6; invalid input shows the red error "Enter a valid IPv4 or IPv6 address" and outlines the entry in red. Typing in the entry hides the error again (4.19.0; before, only the next Add did).
   - A list of IPs, each with a trash button.
 - Enabling while NetShield is not Off asks:
   - Title "Enable Custom DNS".
@@ -566,6 +568,26 @@ Expansion state (countries, locations and the Secure Core group) is preserved ac
 The server-under-maintenance state is only a dimmed row with tooltip "{name} is under maintenance". Such rows can't be connected, and they're excluded from search.
 
 ---
+
+## 7. Changes in GTK app 4.18.8–4.19.0 and API core 5.8.8–6.1.1
+
+What changed after the versions the port started from, and what the Haiku port does with it.
+
+| Change | Upstream | Haiku port |
+| --- | --- | --- |
+| Sparse settings (only chosen values in `settings.json`, defaults per tier) | API core 6.0.0, GTK 4.19.0 | Ported (`Settings::chosen`, `ToJson`/`FromJson`, `Client::GetSettings`) |
+| Free users default to protun (`LinuxProtunDefaultForFree`, replaces the one-shot `LinuxProtunOnly` forcing) | API core 6.1.0 | Not applicable: no protun on Haiku, WireGuard stays the free default |
+| Grouping sorts a copy of the server list (a reader saw it empty while loads updated) | API core 6.1.1 | Already safe: the list is an immutable shared copy, replaced as a whole |
+| Loads expiration only reset by a fresh `/vpn/v2/status`; no location from connection details on connect, refresh from the API after disconnecting | API core 6.1.1 | Already the case: the port uses `/vpn/v1/loads` and only refreshes the location after disconnecting |
+| Kill switch allows DHCP server broadcasts | API core 5.8.8 | Ported in kind: the route kill switch adds a 255.255.255.255/32 route on the real interface |
+| Kill switch routes via bonded and bridged interfaces; only its owner or root may change the firewall kill switch | API core 5.8.9, 5.8.12 | Not applicable (NetworkManager and the Linux kill-switch service) |
+| `x-pm-appversion` follows the API core version | API core 6.1.1 | `linux-vpn-gui@6.1.1+<arch>` |
+| Error dialog shows its title above the message | GTK 4.19.0 | Ported (bold title in the alert text) |
+| Typing in the custom DNS entry hides the invalid address error | GTK 4.19.0 | Ported |
+| Settings conflicts only write values that change | GTK 4.19.0 | Implicit: the port marks a value as chosen only when it changes |
+| Redesign styling (text fields, dropdowns, tooltips, app bar, buttons), clear (×) icons in text fields and borderless info buttons behind `FreeRescope`, dark scheme kept in high contrast, styling removed in high contrast, framed text areas, feature legend scrolls when the screen is short, server list scrollbar always shown | GTK 4.19.0 | Not mirrored: GTK styling; Haiku controls follow the system look (the list's scroll bar is always shown anyway) |
+| Early access commands with absolute paths | GTK 4.19.0 | Not applicable (no early access on Haiku) |
+| Translations, auto versioning, packaging | both | Not applicable |
 
 ## Key source files
 

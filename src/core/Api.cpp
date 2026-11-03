@@ -13,7 +13,7 @@ namespace {
 
 // python-proton-vpn-api-core's version: the API recognises clients by
 // "linux-vpn-gui@<api core version>".
-const char kCoreVersion[] = "5.8.7";
+const char kCoreVersion[] = "6.1.1";
 
 const char* const kProductionPins[] = {
     "CT56BhOTmj5ZIPgb/xD5mH8rY3BLo/MlhP7oPyJUEDo=",

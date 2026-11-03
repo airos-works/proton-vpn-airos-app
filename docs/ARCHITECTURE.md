@@ -1,11 +1,12 @@
 # Architecture
 
 Proton VPN for air/OS is a C++ re-implementation of the Proton VPN Linux app:
-[proton-vpn-gtk-app](https://github.com/ProtonVPN/proton-vpn-gtk-app) (UI, 4.18.7),
+[proton-vpn-gtk-app](https://github.com/ProtonVPN/proton-vpn-gtk-app) (UI, 4.19.0),
 [python-proton-vpn-api-core](https://github.com/ProtonVPN/python-proton-vpn-api-core)
-(session, server list, connections, 5.8.7), [python-proton-core](https://github.com/ProtonVPN/python-proton-core)
-(SRP sign-in, API transport) and [local-agent-rs](https://github.com/ProtonVPN/local-agent-rs)
-(the VPN servers' local agent). The Linux app drives NetworkManager; on Haiku the app runs
+(session, server list, connections, 6.1.1), [python-proton-core](https://github.com/ProtonVPN/python-proton-core)
+(SRP sign-in, API transport, 0.7.4) and [local-agent-rs](https://github.com/ProtonVPN/local-agent-rs)
+(the VPN servers' local agent, 1.6.3). The port started from GTK app 4.18.7 and API core
+5.8.7; `docs/GTK-UI-SPEC.md` section 7 lists what changed since and how the port follows it. The Linux app drives NetworkManager; on Haiku the app runs
 the tunnels itself. `docs/GTK-UI-SPEC.md` records the GTK app's screens, texts and
 behaviour that the Haiku UI follows.
 
@@ -24,11 +25,11 @@ behaviour that the Haiku UI follows.
 
 | File | Ported from | What |
 | --- | --- | --- |
-| `Api` | `proton/session/api.py`, transports | Session tokens, `/auth/info` + SRP + `/auth`, `/auth/2fa`, `/auth/refresh`, `DELETE /auth`; request retries (401 → refresh → retry, 408/502 again, 429/503 after Retry-After), `x-pm-appversion: linux-vpn-gui@5.8.7+<arch>`, multipart bug reports |
+| `Api` | `proton/session/api.py`, transports | Session tokens, `/auth/info` + SRP + `/auth`, `/auth/2fa`, `/auth/refresh`, `DELETE /auth`; request retries (401 → refresh → retry, 408/502 again, 429/503 after Retry-After), `x-pm-appversion: linux-vpn-gui@6.1.1+<arch>`, multipart bug reports |
 | `Srp`, `Modulus` | `proton/session/srp/*`, `_verify_modulus` | Proton's SRP-6a (PMHash = 4×SHA-512, bcrypt `$2y$10$` over salt + "proton", little-endian numbers); the modulus's OpenPGP cleartext signature checked against Proton's Ed25519 key (no GnuPG) |
 | `Http` | aiohttp transport | libcurl, with Proton's leaf SPKI pins (`CURLOPT_PINNEDPUBLICKEY`) plus normal CA verification |
 | `Crypto` | `session/key_mgr.py`, `certificates.py` | Ed25519 client key, its X25519 form (WireGuard), PEMs, Proton fingerprint, certificate parsing |
-| `Account`, `Settings` | `session/dataclasses/*`, `core/settings/*`, `client_config.py`, `feature_flags_fetcher.py` | `/vpn/v2`, `/vpn/v1/certificate`, `/vpn/v1/location`, `/vpn/v2/clientconfig`, `/feature/v2/frontend`; settings.json / app-config.json |
+| `Account`, `Settings` | `session/dataclasses/*`, `core/settings/*`, `client_config.py`, `feature_flags_fetcher.py` | `/vpn/v2`, `/vpn/v1/certificate`, `/vpn/v1/location`, `/vpn/v2/clientconfig`, `/feature/v2/frontend`; settings.json (sparse: only the values the user chose, defaults per plan) / app-config.json |
 | `ServerList`, `Countries` | `session/servers/*`, `dataclasses/servers/country.py`, GTK `city_view` | `/vpn/v1/logicals` (with `If-Modified-Since`, `X-PM-netzone`) and `/vpn/v1/loads`; fastest-server rules; grouping by country, city/state and Secure Core |
 | `Client` | `core/api.py`, `session/session.py`, refreshers, reconnector | Sign-in, session store, `LoadSessionData` (fetch_session_data), background refresh (server list 3 h ± 22 %, loads 15 min, client config 3 h, feature flags 2 h, certificate at its refresh time with exponential back-off, location after disconnecting), reconnection (2ⁿ s back-off, network monitor) and the notices the UI turns into dialogs |
 | `Connector` | `connection/states.py`, `core/vpnconnector.py`, `localagent_mixin.py` | The state machine (Disconnected, Connecting, Connected, Disconnecting, Error; reconnections go through Disconnecting), DNS, kill switch, local agent thread, port forwarding |
@@ -88,6 +89,13 @@ error, removed on a deliberate disconnect. Advanced (permanent): also while disc
 the state file `~/config/settings/Proton VPN/killswitch` makes the next start restore it,
 and the interface outlives a crashed app.
 
+DHCP keeps working: limited broadcasts (255.255.255.255) never leave the link, so a
+`255.255.255.255/32` route on the default route's interface lets them out. Haiku's DHCP
+client binds to the device only for its first request; its INIT-REBOOT and REBINDING
+requests (and a local DHCP server's replies) go through the routing table and the
+128.0.0.0/1 half would otherwise swallow them (API core 5.8.8 opened the same gap in the
+Linux firewall kill switch).
+
 ## Haiku notes
 
 - **Tunnel units:** adding an interface `tun/<n>` makes the driver publish `/dev/tun/<n>`;
@@ -108,7 +116,7 @@ and the interface outlives a crashed app.
 - `make BUILD=build-host check-host` (Linux) / `make check` (Haiku): SRP against vectors
   from python-proton-core, the modulus signature of a real `/auth/info` reply, key
   derivation against libsodium, WireGuard handshakes, rekeying, replay protection and
-  retransmission.
+  retransmission, sparse settings (old full files, defaults per plan).
 - `tests/wg-interop.sh`: the WireGuard engine against Linux's kernel WireGuard in Docker
   (handshake and ICMP echo, small and near-MTU packets).
 - `tools/fake-proton.sh start`: stand-in Proton API (real SRP, certificates, logicals with

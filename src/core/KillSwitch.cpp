@@ -1,6 +1,7 @@
 #include "KillSwitch.h"
 #include "Network.h"
 #include "Util.h"
+#include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
 
@@ -10,6 +11,7 @@ namespace {
 
 const char* const kHalves[] = {"0.0.0.0/1", "128.0.0.0/1"};
 const char* const kHalves6[] = {"::/1", "8000::/1"};
+const char kLimitedBroadcast[] = "255.255.255.255";
 
 }  // namespace
 
@@ -19,7 +21,52 @@ struct RouteKillSwitch::Private {
     std::vector<Route> routes;
     Route bypass;
     bool haveBypass = false;
+    Route broadcast;
+    bool haveBroadcast = false;
+
+    void UpdateBroadcastRoute();
 };
+
+
+// DHCP: limited broadcasts (255.255.255.255) never leave the local link, so
+// they may go out through the real interface. Haiku's DHCP client binds its
+// socket to the device only for its first request; the requests after a
+// reboot or link change (INIT-REBOOT) and when renewing fails (REBINDING), as
+// well as the replies of a DHCP server on this machine, are broadcast through
+// the routing table, and the 128.0.0.0/1 half would swallow them. API core
+// 5.8.8 lets DHCP server broadcasts past the Linux kill switch for the same
+// reason (its client traffic was allowed already).
+void RouteKillSwitch::Private::UpdateBroadcastRoute()
+{
+    std::string error;
+    Route original;
+    if (!FindDefaultRoute(original))
+        return;
+    if (haveBroadcast) {
+        if (broadcast.interface == original.interface)
+            return;
+        DeleteRoute(broadcast, error);
+        haveBroadcast = false;
+    }
+    Route route;
+    route.interface = original.interface;
+    route.destination = kLimitedBroadcast;
+    route.prefix = 32;
+    // A permanent kill switch of an earlier run may have left it in place.
+    std::vector<Route> routes;
+    bool present = false;
+    if (ListRoutes(routes, AF_INET)) {
+        for (const Route& existing : routes) {
+            if (existing.destination == kLimitedBroadcast && existing.prefix == 32
+                && existing.interface == route.interface)
+                present = true;
+        }
+    }
+    if (present || AddRoute(route, error)) {
+        broadcast = route;
+        haveBroadcast = true;
+    }
+}
 
 
 RouteKillSwitch::RouteKillSwitch(const std::string& stateFile)
@@ -96,6 +143,9 @@ bool RouteKillSwitch::Enable(const std::string& serverIp, bool permanent)
         }
         fEnabled = true;
     }
+    // Enable runs again for every connection and settings change, which also
+    // covers a default route that only appeared later (DHCP at boot).
+    fPrivate->UpdateBroadcastRoute();
     // Only the VPN server stays reachable through the real gateway.
     if (serverIp != fServerIp) {
         if (fPrivate->haveBypass) {
@@ -132,6 +182,10 @@ void RouteKillSwitch::RemoveRoutes()
     if (fPrivate->haveBypass) {
         DeleteRoute(fPrivate->bypass, error);
         fPrivate->haveBypass = false;
+    }
+    if (fPrivate->haveBroadcast) {
+        DeleteRoute(fPrivate->broadcast, error);
+        fPrivate->haveBroadcast = false;
     }
 }
 

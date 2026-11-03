@@ -41,7 +41,7 @@ with its own state directory.
 
 ## Things to watch for
 
-- The API rejecting the client (`x-pm-appversion` is `linux-vpn-gui@5.8.7+x86_64`, the
+- The API rejecting the client (`x-pm-appversion` is `linux-vpn-gui@6.1.1+x86_64`, the
   Linux app's): the error text appears in the login notification bar.
 - Human verification (CAPTCHA, code 9001): like the Linux app, the port cannot show the
   CAPTCHA; the API's message is shown. Signing in once on the web usually clears it.
