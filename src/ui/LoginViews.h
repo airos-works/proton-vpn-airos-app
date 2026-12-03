@@ -18,6 +18,8 @@ public:
     void AttachedToWindow() override;
     void MessageReceived(BMessage* message) override;
     void Reset();
+    // The account's name, filled in (the password gets the focus)
+    void SetUsername(const char* name);
     void SetBusy(bool busy);
     // The permanent kill switch banner ("Kill switch is blocking...").
     void SetKillSwitchBlocking(bool blocking);

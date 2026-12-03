@@ -94,6 +94,9 @@ public:
     bool RestoreSession();
     bool LoggedIn() const;
     std::string AccountName() const;
+    // The account last signed in to here, or on another computer whose
+    // settings came with air/OS settings sync ("" when none).
+    std::string SavedAccountName() const;
     LoginOutcome Login(const std::string& username, const std::string& password);
     LoginOutcome SubmitTwoFactorCode(const std::string& code);
     // Disconnects, revokes the session, forgets the data and the settings.
@@ -153,6 +156,7 @@ private:
     void VpnLog(const std::string& line) override;
 
     void SaveSecrets();
+    void SaveAccountName();
     void LoadCaches();
     void ClearCaches();
     void SaveServerList();
@@ -185,6 +189,7 @@ private:
     mutable Settings fSettings;
     mutable bool fSettingsLoaded = false;
     AppConfig fAppConfig;
+    std::string fLoginName;
     std::string fLastCountry;
 
     // Background work.

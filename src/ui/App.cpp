@@ -247,7 +247,7 @@ void ProtonApp::ShowLoginScreen()
     fSettings = nullptr;
     bool blocking = fClient->GetSettings().killSwitch == kKillSwitchAdvanced;
     if (fWindow->LockLooper()) {
-        fWindow->ShowLogin(blocking);
+        fWindow->ShowLogin(blocking, fClient->SavedAccountName().c_str());
         fWindow->UnlockLooper();
     }
 }
@@ -666,7 +666,7 @@ void ProtonApp::MessageReceived(BMessage* message)
                 fWindow->TwoFactorFinished(status == LoginStatus::Success);
                 if (status != LoginStatus::Success) {
                     if (error == ApiError::AuthenticationNeeded) {
-                        fWindow->ShowLogin(false);
+                        fWindow->ShowLogin(false, fClient->SavedAccountName().c_str());
                         fWindow->Notify(message->GetString("text", "Incorrect 2FA code."));
                     } else if (error == ApiError::NotReachable) {
                         fWindow->Notify(message->GetString("text", ""));

@@ -27,7 +27,7 @@ public:
     void MessageReceived(BMessage* message) override;
     void MenusBeginning() override;
 
-    void ShowLogin(bool killSwitchBlocking);
+    void ShowLogin(bool killSwitchBlocking, const char* username = "");
     void ShowTwoFactor();
     void ShowLoading(const char* text);
     void ShowVpn();

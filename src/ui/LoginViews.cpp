@@ -165,6 +165,15 @@ void LoginView::Reset()
 }
 
 
+void LoginView::SetUsername(const char* name)
+{
+    if (name == nullptr || name[0] == '\0')
+        return;
+    fUsername->SetText(name);
+    fPassword->MakeFocus(true);
+}
+
+
 void LoginView::SetBusy(bool busy)
 {
     fBusy = busy;

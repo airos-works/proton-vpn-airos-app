@@ -159,6 +159,30 @@ std::string Client::AccountName() const
 }
 
 
+// account.json: the account's name, for air/OS settings sync. Another computer
+// gets it and offers it at sign-in: Proton gives each computer a session of its
+// own, so only the name travels.
+std::string Client::SavedAccountName() const
+{
+    std::string text;
+    if (!ReadFile(fPaths.settingsDirectory + "/account.json", text))
+        return "";
+    return JsonString(ParseJson(text), "username");
+}
+
+
+void Client::SaveAccountName()
+{
+    std::string name = fApi.AccountName();
+    if (name.empty())
+        name = fLoginName;
+    if (name.empty() || name == SavedAccountName())
+        return;
+    WriteFile(fPaths.settingsDirectory + "/account.json",
+        Json{{"username", name}}.dump(2) + "\n", 0600);
+}
+
+
 LoginOutcome Client::Login(const std::string& username, const std::string& password)
 {
     LoginOutcome outcome;
@@ -166,6 +190,9 @@ LoginOutcome Client::Login(const std::string& username, const std::string& passw
     if (!outcome.result.Ok())
         return outcome;
     outcome.status = fApi.NeedsTwoFactor() ? LoginStatus::TwoFactorRequired : LoginStatus::Success;
+    fLoginName = username;
+    if (outcome.status == LoginStatus::Success)
+        SaveAccountName();
     Emit("Signed in as " + username
         + (outcome.status == LoginStatus::TwoFactorRequired ? " (two-factor code needed)" : ""));
     return outcome;
@@ -178,6 +205,8 @@ LoginOutcome Client::SubmitTwoFactorCode(const std::string& code)
     outcome.result = fApi.ProvideTwoFactorCode(code);
     if (outcome.result.Ok())
         outcome.status = fApi.NeedsTwoFactor() ? LoginStatus::TwoFactorRequired : LoginStatus::Success;
+    if (outcome.status == LoginStatus::Success)
+        SaveAccountName();
     return outcome;
 }
 
@@ -206,6 +235,9 @@ ApiResult Client::Logout()
     ClearCaches();
     // As the Linux app, settings go back to their defaults.
     unlink((fPaths.settingsDirectory + "/settings.json").c_str());
+    // Signed out here: the name is not offered here any more, and settings
+    // sync leaves the other computers' settings alone.
+    unlink((fPaths.settingsDirectory + "/account.json").c_str());
     fSecrets->Remove();
     Emit("Signed out");
     return result;
@@ -324,6 +356,8 @@ ApiResult Client::LoadSessionData()
         std::lock_guard<std::mutex> lock(fLock);
         fLoaded = true;
     }
+    // signed in before account.json was written
+    SaveAccountName();
     Emit("Session data loaded: " + account.info.planTitle + ", tier "
         + std::to_string(account.info.maxTier) + ", " + std::to_string(Servers()->Size())
         + " servers");

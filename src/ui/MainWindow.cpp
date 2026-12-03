@@ -230,7 +230,7 @@ void MainWindow::MessageReceived(BMessage* message)
 }
 
 
-void MainWindow::ShowLogin(bool killSwitchBlocking)
+void MainWindow::ShowLogin(bool killSwitchBlocking, const char* username)
 {
     fLogin->Reset();
     fLogin->SetKillSwitchBlocking(killSwitchBlocking);
@@ -238,6 +238,7 @@ void MainWindow::ShowLogin(bool killSwitchBlocking)
     fCards->SetVisibleItem(kCardLogin);
     ShowCard();
     fLogin->Reset();
+    fLogin->SetUsername(username);
 }
 
 
