@@ -25,14 +25,14 @@ to air/OS and Haiku, with a native Haiku user interface instead of GTK.
 <!-- airos-ci:latest-builds:start -->
 ## Latest builds
 
-Built automatically by air/OS CI from commit `dc08c4e` on 2026-12-03 ([all files](https://github.com/airos-works/proton-vpn-airos-app/releases/tag/latest)).
+Built automatically by air/OS CI from commit `1d84d5c` on 2026-12-03 ([all files](https://github.com/airos-works/proton-vpn-airos-app/releases/tag/latest)).
 
 | Architecture | Package |
 |---|---|
 | arm64 | [proton_vpn-0.1.0.alpha-6-arm64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-6-arm64.hpkg) |
 | x86_64 | [proton_vpn-0.1.0.alpha-6-x86_64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-6-x86_64.hpkg) |
 
-Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-3265-ge9f04cee30, arm64 hrev60207-3265-ge9f04cee30.
+Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-3265-ge9f04cee30, arm64 hrev60207-3334-g0f7172b2e8.
 <!-- airos-ci:latest-builds:end -->
 
 ## Status
