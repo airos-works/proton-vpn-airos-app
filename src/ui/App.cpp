@@ -535,6 +535,29 @@ void ProtonApp::HandleTrayRequest(BMessage* message)
     reply.AddInt32("state", (int32)status.state);
     reply.AddBool("reconnecting", status.reconnecting);
     reply.AddBool("logged_in", fSessionReady);
+    // For other applications' VPN buttons (Summit, summit#333): where the
+    // connection goes out, and whether this plan may choose a country.
+    if (status.hasServer) {
+        reply.AddString("server", status.server.logical.name.c_str());
+        reply.AddString("exit_country", status.server.logical.exitCountry.c_str());
+        reply.AddString("city", status.server.logical.city.c_str());
+    }
+    if (!status.deviceIp.empty()) reply.AddString("exit_ip", status.deviceIp.c_str());
+    if (fSessionReady) reply.AddBool("country_choice", !fClient->ServerSelectionRequiresUpgrade());
+    // On request ("countries" true): the countries this plan may connect to,
+    // codes and names, for a country menu.
+    if (fSessionReady && message->GetBool("countries", false)) {
+        std::shared_ptr<const ServerList> servers = fClient->Servers();
+        int tier = fClient->UserTier();
+        if (servers) {
+            for (const CountryGroup& group : servers->GroupByCountry(tier)) {
+                if (servers->FastestInCountry(group.code, tier) == nullptr)
+                    continue;
+                reply.AddString("country", group.code.c_str());
+                reply.AddString("country_name", group.name.c_str());
+            }
+        }
+    }
     bool visible = false;
     if (fWindow->LockLooper()) {
         visible = !fWindow->IsHidden() && !fWindow->IsMinimized();

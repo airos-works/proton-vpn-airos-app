@@ -58,7 +58,16 @@ enum {
     kMsgSpinner = 'spin',
     kMsgCooldownTick = 'cdtk',
 
-    // Tray icon <-> app.
+    // Tray icon (and other applications, such as Summit's VPN button) <->
+    // app. The reply: "state" int32 (VpnState: 0 disconnected, 1 connecting,
+    // 2 connected, 3 disconnecting, 4 error), "reconnecting", "logged_in",
+    // "visible", "pin" strings; with a server, "server", "exit_country"
+    // (ISO code), "city"; "exit_ip" once the agent reports it;
+    // "country_choice" (false on plans that only get the fastest server);
+    // when the request has "countries" true, "country" and "country_name"
+    // strings for each country the plan may connect to.
+    // Commands they may send: kMsgQuickConnect, kMsgDisconnect,
+    // kMsgConnectCode ("code": FASTEST or a country code), kMsgShowWindow.
     kMsgGetTrayState = 'gtry',
     kMsgTrayState = 'tray',
 };
