@@ -16,6 +16,15 @@ class BTextControl;
 class DescriptionView;
 class NotificationBar;
 
+// The rules both settings views follow (the desktop window and the mobile
+// settings pages): NetShield and custom DNS exclude each other, and a change
+// is saved at once and announced to the app.
+pvpn::Settings SettingsWithNetShield(pvpn::Settings settings, int level);
+pvpn::Settings SettingsWithCustomDns(pvpn::Settings settings, bool enabled);
+void SaveSettings(const pvpn::Settings& settings);
+// What the GTK app says when a change needs a new connection.
+extern const char kReconnectText[];
+
 class SettingsWindow : public BWindow {
 public:
     explicit SettingsWindow(BWindow* parent);

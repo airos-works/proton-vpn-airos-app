@@ -21,6 +21,8 @@ public:
     void SetBusy(bool busy);
     // The permanent kill switch banner ("Kill switch is blocking...").
     void SetKillSwitchBlocking(bool blocking);
+    // Touch sizes for the fields and buttons (Mobile Kit's touch target).
+    void SetTouch(bool touch);
 
 private:
     void UpdateButton();
@@ -31,6 +33,7 @@ private:
     BButton* fSignIn;
     BView* fBanner;
     BView* fForm;
+    float fTextInset = -1;      // the fields' own top inset
     bool fBusy = false;
 };
 
@@ -42,6 +45,7 @@ public:
     void MessageReceived(BMessage* message) override;
     void Reset();
     void SetBusy(bool busy);
+    void SetTouch(bool touch);
 
 private:
     void UpdateMode();
@@ -55,6 +59,7 @@ private:
     BButton* fCancel;
     bool fRecovery = false;
     bool fBusy = false;
+    float fTextInset = -1;      // the code field's own top inset
 };
 
 class LoadingView : public BView {

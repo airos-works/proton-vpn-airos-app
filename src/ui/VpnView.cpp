@@ -226,25 +226,35 @@ void VpnView::UpdateButtons()
         case VpnState::Disconnecting:
             break;
     }
-    bool showChange = fRescope && fTier == kTierFree
-        && (fStatus.state == VpnState::Connected || fStatus.state == VpnState::Connecting);
+    bool showChange, enabled;
+    BString label;
+    ChangeServerState(&showChange, &enabled, &label);
     SetVisible(fChangeServer, showChange);
-    double remaining = fCooldownUntil - MonotonicNow();
-    bool cooling = showChange && remaining > 0;
+    bool cooling = showChange && fCooldownUntil - MonotonicNow() > 0;
     if (cooling) {
-        int seconds = (int)ceil(remaining);
-        BString label;
-        label.SetToFormat("Change server  %02d:%02d", seconds / 60, seconds % 60);
-        fChangeServer->SetLabel(label.String());
         fCooldownNote->SetText(fLongCooldown
             ? "You've reached the maximum number of free server changes for now. "
               "Get unlimited server changes with VPN Plus."
             : "Get unlimited server changes with VPN Plus.");
-    } else {
-        fChangeServer->SetLabel("Change server");
     }
-    fChangeServer->SetEnabled(ChangeServerAvailable());
+    fChangeServer->SetLabel(label.String());
+    fChangeServer->SetEnabled(enabled);
     SetVisible(fCooldownNote, cooling);
+}
+
+
+void VpnView::ChangeServerState(bool* shown, bool* enabled, BString* label) const
+{
+    *shown = fRescope && fTier == kTierFree
+        && (fStatus.state == VpnState::Connected || fStatus.state == VpnState::Connecting);
+    double remaining = fCooldownUntil - MonotonicNow();
+    if (*shown && remaining > 0) {
+        int seconds = (int)ceil(remaining);
+        label->SetToFormat("Change server  %02d:%02d", seconds / 60, seconds % 60);
+    } else {
+        label->SetTo("Change server");
+    }
+    *enabled = ChangeServerAvailable();
 }
 
 

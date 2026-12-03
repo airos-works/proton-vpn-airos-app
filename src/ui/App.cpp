@@ -338,7 +338,7 @@ bool ProtonApp::QuitRequested()
 {
     if (fQuitting) {
         if (fWindow != nullptr && fWindow->LockLooper()) {
-            BRect frame = fWindow->Frame();
+            BRect frame = fWindow->DesktopFrame();
             char text[128];
             snprintf(text, sizeof(text), "%.0f %.0f %.0f %.0f", frame.left, frame.top, frame.right,
                 frame.bottom);
@@ -774,6 +774,10 @@ void ProtonApp::MessageReceived(BMessage* message)
             break;
         case kMsgAccountChanged:
             RefreshServers();
+            if (fWindow != nullptr && fWindow->LockLooper()) {
+                fWindow->AccountChanged();
+                fWindow->UnlockLooper();
+            }
             if (fSettings != nullptr)
                 fSettings->PostMessage(kMsgAccountChanged);
             break;

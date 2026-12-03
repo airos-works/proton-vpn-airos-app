@@ -1,5 +1,7 @@
 resource app_signature "application/x-vnd.ProtonVPN";
 resource app_flags B_SINGLE_LAUNCH;
+// air/OS Mobile: the window has a touch layout (src/ui/MobileView.cpp).
+resource(1, "Mobile Kit") #'MOBV' $"01";
 resource vector_icon {
     import "proton-vpn.hvif"
 };

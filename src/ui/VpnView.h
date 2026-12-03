@@ -5,6 +5,7 @@
 #include "core/Account.h"
 #include "core/Connector.h"
 #include "core/ServerList.h"
+#include <String.h>
 #include <View.h>
 #include <memory>
 #include <string>
@@ -36,6 +37,10 @@ public:
     // Change server (free plans): a random server, then a cooldown.
     bool ChangeServerAvailable() const;
     void ChangeServerStarted();
+    // What the Change server button shows: whether it is there, whether it
+    // can be pressed and its label (with the cooldown); the mobile view
+    // shows the same.
+    void ChangeServerState(bool* shown, bool* enabled, BString* label) const;
 
 private:
     void UpdateButtons();

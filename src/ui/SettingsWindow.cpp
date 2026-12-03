@@ -49,7 +49,6 @@ enum {
     kMsgCustomDnsConfirmed = 'sedc',
 };
 
-const char kReconnectText[] = "Please establish a new VPN connection for changes to take effect.";
 const char kPricingUrl[] = "https://protonvpn.com/pricing";
 
 const char* const kNetShieldLabels[] = {
@@ -70,6 +69,34 @@ const ProtocolChoice kProtocols[] = {
 };
 
 }  // namespace
+
+
+const char kReconnectText[] = "Please establish a new VPN connection for changes to take effect.";
+
+
+Settings SettingsWithNetShield(Settings settings, int level)
+{
+    settings.features.netshield = level;
+    if (level != kNetShieldOff)
+        settings.customDnsEnabled = false;
+    return settings;
+}
+
+
+Settings SettingsWithCustomDns(Settings settings, bool enabled)
+{
+    settings.customDnsEnabled = enabled;
+    if (enabled)
+        settings.features.netshield = kNetShieldOff;
+    return settings;
+}
+
+
+void SaveSettings(const Settings& settings)
+{
+    ProtonApp::Get()->Client().SetSettings(settings);
+    be_app->PostMessage(kMsgSettingsChanged);
+}
 
 
 SettingsWindow::SettingsWindow(BWindow* parent)
@@ -352,19 +379,15 @@ void SettingsWindow::Notify(const char* text)
 void SettingsWindow::Save(const Settings& settings)
 {
     fSettings = settings;
-    ProtonApp::Get()->Client().SetSettings(settings);
-    be_app->PostMessage(kMsgSettingsChanged);
+    SaveSettings(settings);
 }
 
 
 void SettingsWindow::ApplyNetShield(int level)
 {
-    Settings settings = fSettings;
-    settings.features.netshield = level;
-    if (level != kNetShieldOff && settings.customDnsEnabled) {
-        settings.customDnsEnabled = false;
+    Settings settings = SettingsWithNetShield(fSettings, level);
+    if (!settings.customDnsEnabled)
         fCustomDns->SetValue(B_CONTROL_OFF);
-    }
     Save(settings);
     UpdateState();
 }
@@ -372,12 +395,10 @@ void SettingsWindow::ApplyNetShield(int level)
 
 void SettingsWindow::ApplyCustomDns(bool enabled)
 {
-    Settings settings = fSettings;
-    settings.customDnsEnabled = enabled;
+    Settings settings = SettingsWithCustomDns(fSettings, enabled);
     VpnStatus status = ProtonApp::Get()->Status();
     bool connected = status.state == VpnState::Connected;
-    if (enabled && settings.features.netshield != kNetShieldOff) {
-        settings.features.netshield = kNetShieldOff;
+    if (enabled && fSettings.features.netshield != kNetShieldOff) {
         fNetShield->Menu()->ItemAt(0)->SetMarked(true);
         // WireGuard applies the feature change live; OpenVPN needs a reconnection.
         if (connected && status.server.protocol != kProtocolWireGuard)

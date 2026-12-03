@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 #include "LoginViews.h"
 #include "Messages.h"
+#include "MobileView.h"
 #include "ServerListView.h"
 #include "VpnView.h"
 #include <Application.h>
@@ -11,6 +12,7 @@
 #include <MenuBar.h>
 #include <MenuItem.h>
 #include <Screen.h>
+#include "mobile-kit/MobileKit.h"
 
 namespace {
 
@@ -19,6 +21,7 @@ enum Card {
     kCardTwoFactor,
     kCardLoading,
     kCardVpn,
+    kCardMobileVpn,
 };
 
 }  // namespace
@@ -30,6 +33,7 @@ MainWindow::MainWindow(BRect frame)
         B_ASYNCHRONOUS_CONTROLS | B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE * 0)
 {
     BMenuBar* menuBar = new BMenuBar("menu");
+    fMenuBar = menuBar;
     BMenu* app = new BMenu("Proton VPN");
     app->AddItem(new BMenuItem("About Proton VPN" B_UTF8_ELLIPSIS, new BMessage(kMsgShowAbout)));
     app->AddSeparatorItem();
@@ -72,16 +76,68 @@ MainWindow::MainWindow(BRect frame)
     fCards->AddView(fLoading);
     fCards->AddView(fVpn);
 
+    // The signed-out screens' bar in the touch layout (the signed-in one
+    // has its own bars).
+    fMobileBar = new BMobileKit::MetalBar("mobile bar");
+    BLayoutBuilder::Group<>(fMobileBar)
+        .Add(new BMobileKit::TitleView("mobile title", "Proton VPN"), 1);
+
     BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
         .Add(menuBar)
+        .Add(fMobileBar)
         .Add(fNotification)
         .Add(content);
+    fMobileBar->Hide();
     fNotification->Hide();
     fCards->SetVisibleItem(kCardLoading);
     fLoading->SetText("Loading app...");
 
     float scale = be_plain_font->Size() / 12.0f;
     SetSizeLimits(380 * scale, B_SIZE_UNLIMITED, 520 * scale, B_SIZE_UNLIMITED);
+    BMobileKit::PrepareWindow(this, [this](bool mobile) { SetMobileView(mobile); });
+}
+
+
+void MainWindow::SetMobileView(bool mobile)
+{
+    if (mobile == fMobile)
+        return;
+    fMobile = mobile;
+    float scale = be_plain_font->Size() / 12.0f;
+    if (mobile) {
+        fDesktopFrame = Frame();
+        if (fMobileVpn == nullptr) {
+            fMobileVpn = new MobileVpnView(fVpn);
+            fCards->AddView(fMobileVpn);
+            fMobileVpn->SetServers(fServers, fTier, fRescope, fConfig);
+            fMobileVpn->SetStatus(fStatus);
+        }
+        SetVisible(fMenuBar, false);
+        SetFlags(Flags() & ~B_AUTO_UPDATE_SIZE_LIMITS);
+        SetSizeLimits(0, B_SIZE_UNLIMITED, 0, B_SIZE_UNLIMITED);
+    } else {
+        SetVisible(fMenuBar, true);
+        SetFlags(Flags() | B_AUTO_UPDATE_SIZE_LIMITS);
+        SetSizeLimits(380 * scale, B_SIZE_UNLIMITED, 520 * scale, B_SIZE_UNLIMITED);
+    }
+    fLogin->SetTouch(mobile);
+    fTwoFactor->SetTouch(mobile);
+    ShowCard();
+}
+
+
+BRect MainWindow::DesktopFrame() const
+{
+    return fMobile && fDesktopFrame.IsValid() ? fDesktopFrame : Frame();
+}
+
+
+// The VPN screen of the presentation, and the signed-out screens' bar.
+void MainWindow::ShowCard()
+{
+    if (fShowingVpn)
+        fCards->SetVisibleItem(fMobile ? kCardMobileVpn : kCardVpn);
+    SetVisible(fMobileBar, fMobile && !fShowingVpn);
 }
 
 
@@ -113,6 +169,22 @@ void MainWindow::MenusBeginning()
 void MainWindow::MessageReceived(BMessage* message)
 {
     switch (message->what) {
+        case BMobileKit::B_MOBILE_VIEW_CHANGED:
+            SetMobileView(message->GetBool("mobile", false));
+            break;
+        case kMsgMobileTab:
+            if (fMobileVpn != nullptr)
+                PostMessage(message, fMobileVpn);
+            break;
+        // The mobile view's commands that the menus send to the app.
+        case kMsgRefreshServers:
+        case kMsgShowReleaseNotes:
+        case kMsgShowBugReport:
+        case kMsgShowAbout:
+        case kMsgShowSettings:
+        case kMsgSignOut:
+            be_app->PostMessage(message);
+            break;
         case kMsgFocusSearch:
             if (ShowingVpn())
                 fVpn->FocusSearch();
@@ -162,7 +234,9 @@ void MainWindow::ShowLogin(bool killSwitchBlocking)
 {
     fLogin->Reset();
     fLogin->SetKillSwitchBlocking(killSwitchBlocking);
+    fShowingVpn = false;
     fCards->SetVisibleItem(kCardLogin);
+    ShowCard();
     fLogin->Reset();
 }
 
@@ -171,7 +245,9 @@ void MainWindow::ShowTwoFactor()
 {
     fNotification->Dismiss();
     fTwoFactor->Reset();
+    fShowingVpn = false;
     fCards->SetVisibleItem(kCardTwoFactor);
+    ShowCard();
     fTwoFactor->Reset();
 }
 
@@ -179,24 +255,37 @@ void MainWindow::ShowTwoFactor()
 void MainWindow::ShowLoading(const char* text)
 {
     fLoading->SetText(text);
+    fShowingVpn = false;
     fCards->SetVisibleItem(kCardLoading);
+    ShowCard();
 }
 
 
 void MainWindow::ShowVpn()
 {
-    fCards->SetVisibleItem(kCardVpn);
+    if (!fShowingVpn && fMobileVpn != nullptr)
+        fMobileVpn->Reset();
+    // The sign-in fields go away with their card (and the shell's keyboard
+    // with the focus).
+    if (!fShowingVpn && CurrentFocus() != nullptr)
+        CurrentFocus()->MakeFocus(false);
+    fShowingVpn = true;
+    ShowCard();
 }
 
 
 bool MainWindow::ShowingVpn() const
 {
-    return fCards->VisibleIndex() == kCardVpn;
+    return fShowingVpn;
 }
 
 
 void MainWindow::Notify(const char* text, NotificationKind kind, bigtime_t duration)
 {
+    if (fMobile && kind == kNotificationSuccess) {
+        BMobileKit::ShowToast(this, text, BMobileKit::B_GLYPH_CHECK);
+        return;
+    }
     fNotification->Show(text, kind, duration);
 }
 
@@ -223,11 +312,26 @@ void MainWindow::SetStatus(const pvpn::VpnStatus& status)
 {
     fStatus = status;
     fVpn->SetStatus(status);
+    if (fMobileVpn != nullptr)
+        fMobileVpn->SetStatus(status);
 }
 
 
 void MainWindow::SetServers(std::shared_ptr<const pvpn::ServerList> servers, int userTier,
     bool rescope, const pvpn::ClientConfig& config)
 {
+    fServers = servers;
+    fTier = userTier;
+    fRescope = rescope;
+    fConfig = config;
     fVpn->SetServers(servers, userTier, rescope, config);
+    if (fMobileVpn != nullptr)
+        fMobileVpn->SetServers(servers, userTier, rescope, config);
+}
+
+
+void MainWindow::AccountChanged()
+{
+    if (fMobileVpn != nullptr)
+        fMobileVpn->AccountChanged();
 }

@@ -10,11 +10,14 @@
 #include <memory>
 
 class BCardLayout;
+class BMenuBar;
 class BMenuItem;
 class LoadingView;
 class LoginView;
+class MobileVpnView;
 class TwoFactorView;
 class VpnView;
+namespace BMobileKit { class MetalBar; }
 
 class MainWindow : public BWindow {
 public:
@@ -39,8 +42,18 @@ public:
     void SetServers(std::shared_ptr<const pvpn::ServerList> servers, int userTier, bool rescope,
         const pvpn::ClientConfig& config);
     VpnView* Vpn() const { return fVpn; }
+    void AccountChanged();
+
+    // air/OS Mobile: the touch layout (MobileView) instead of the menu bar
+    // and the desktop VPN screen; the same window, status and server list.
+    void SetMobileView(bool mobile);
+    bool IsMobileView() const { return fMobile; }
+    // The frame to remember: the desktop one while the shell has the window.
+    BRect DesktopFrame() const;
 
 private:
+    void ShowCard();
+
     BCardLayout* fCards;
     NotificationBar* fNotification;
     LoginView* fLogin;
@@ -54,4 +67,14 @@ private:
     BMenuItem* fFindItem;
     BMenuItem* fRefreshItem;
     pvpn::VpnStatus fStatus;
+    BMenuBar* fMenuBar;
+    BMobileKit::MetalBar* fMobileBar;
+    MobileVpnView* fMobileVpn = nullptr;
+    bool fMobile = false;
+    bool fShowingVpn = false;
+    BRect fDesktopFrame;
+    std::shared_ptr<const pvpn::ServerList> fServers;
+    int fTier = 0;
+    bool fRescope = false;
+    pvpn::ClientConfig fConfig;
 };

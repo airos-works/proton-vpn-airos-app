@@ -3,13 +3,16 @@
 #include "Messages.h"
 #include "Widgets.h"
 #include "core/Util.h"
+#include "mobile-kit/MobileKit.h"
 #include <Button.h>
 #include <CheckBox.h>
 #include <ControlLook.h>
 #include <LayoutBuilder.h>
+#include <LayoutItem.h>
 #include <StringView.h>
 #include <TextControl.h>
 #include <Window.h>
+#include <algorithm>
 
 namespace {
 
@@ -19,6 +22,33 @@ const uint32 kMsgToggleRecovery = 'trec';
 
 const char kSignupUrl[] = "https://account.protonvpn.com/signup?ref=linux";
 const char kHelpUrl[] = "https://protonvpn.com/support";
+
+// Mobile Kit's touch size for a control, or its own desktop size again.
+void TouchSize(BView* view, bool touch, bool wide = false)
+{
+    view->SetExplicitMinSize(BSize(B_SIZE_UNSET, B_SIZE_UNSET));
+    view->SetExplicitMaxSize(BSize(wide ? B_SIZE_UNLIMITED : B_SIZE_UNSET, B_SIZE_UNSET));
+    if (touch)
+        BMobileKit::TouchTarget(view);
+}
+
+// The text in the middle of a field made taller for touch. "inset" keeps
+// the field's own top inset for the desktop.
+void CenterText(BTextControl* field, float height, bool touch, float* inset)
+{
+    BTextView* text = field->TextView();
+    float left, top, right, bottom;
+    text->GetInsets(&left, &top, &right, &bottom);
+    if (*inset < 0)
+        *inset = top;
+    top = *inset;
+    if (touch) {
+        font_height lineHeight;
+        text->GetFontHeight(&lineHeight);
+        top = std::max(top, floorf((height - 4 - lineHeight.ascent - lineHeight.descent) / 2));
+    }
+    text->SetInsets(left, top, right, bottom);
+}
 
 }  // namespace
 
@@ -157,6 +187,34 @@ void LoginView::SetKillSwitchBlocking(bool blocking)
 }
 
 
+void LoginView::SetTouch(bool touch)
+{
+    // The grid holds the fields' label and text parts as layout items.
+    float height = touch ? ceilf(BMobileKit::TargetSize() * 0.8f) : B_SIZE_UNSET;
+    for (BTextControl* field : {fUsername, fPassword}) {
+        field->CreateTextViewLayoutItem()->SetExplicitMinSize(BSize(B_SIZE_UNSET, height));
+        CenterText(field, height, touch, &fTextInset);
+    }
+    TouchSize(fSignIn, touch);
+    if (touch) {
+        BSize size(BMobileKit::TargetSize() * 4, BMobileKit::TargetSize());
+        fSignIn->SetExplicitMinSize(size);
+        fSignIn->SetExplicitMaxSize(size);
+    }
+    // The labels next to their fields in the wider column.
+    alignment label = touch ? B_ALIGN_RIGHT : B_ALIGN_LEFT;
+    fUsername->SetAlignment(label, B_ALIGN_LEFT);
+    fPassword->SetAlignment(label, B_ALIGN_LEFT);
+    // A column of a readable width in the middle of a tablet.
+    fForm->SetExplicitMaxSize(BSize(touch ? BMobileKit::TargetSize() * 13 : B_SIZE_UNSET,
+        B_SIZE_UNSET));
+    fForm->SetExplicitAlignment(BAlignment(B_ALIGN_HORIZONTAL_CENTER, B_ALIGN_USE_FULL_HEIGHT));
+    fUsername->InvalidateLayout();
+    fPassword->InvalidateLayout();
+    fForm->InvalidateLayout(true);
+}
+
+
 TwoFactorView::TwoFactorView()
     :
     BView("two factor", 0)
@@ -276,6 +334,16 @@ void TwoFactorView::SetBusy(bool busy)
     if (!busy)
         fCode->SetText("");
     UpdateButton();
+}
+
+
+void TwoFactorView::SetTouch(bool touch)
+{
+    TouchSize(fCode, touch);
+    CenterText(fCode, BMobileKit::TargetSize(), touch, &fTextInset);
+    TouchSize(fAuthenticate, touch, true);
+    TouchSize(fToggle, touch, true);
+    TouchSize(fCancel, touch, true);
 }
 
 
