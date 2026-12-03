@@ -917,7 +917,7 @@ void MobileVpnView::FrameResized(float width, float height)
         return;
     // A tablet needs room for the status column (about 7 targets) beside a
     // readable list: a 720 pixel phone in portrait stays a phone.
-    bool tablet = width >= 17 * mk::TargetSize();
+    bool tablet = width >= 18 * mk::TargetSize();
     if (fSized && tablet == fTablet)
         return;
     fSized = true;

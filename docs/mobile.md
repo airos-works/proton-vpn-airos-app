@@ -27,7 +27,7 @@ at once, as there.
 
 ## Layouts
 
-The layout follows the window's width: below 17 x `TargetSize()` (765 pixels
+The layout follows the window's width: below 18 x `TargetSize()` (810 pixels
 at the default font) it is a phone, wider a tablet. It changes on
 `FrameResized`, so rotation and the on-screen keyboard re-lay it out.
 
