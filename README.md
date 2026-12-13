@@ -25,14 +25,14 @@ to air/OS and Haiku, with a native Haiku user interface instead of GTK.
 <!-- airos-ci:latest-builds:start -->
 ## Latest builds
 
-Built automatically by air/OS CI from commit `5434e63` on 2026-12-13 ([all files](https://github.com/airos-works/proton-vpn-airos-app/releases/tag/latest)).
+Built automatically by air/OS CI from commit `2b0697f` on 2026-12-13 ([all files](https://github.com/airos-works/proton-vpn-airos-app/releases/tag/latest)).
 
 | Architecture | Package |
 |---|---|
-| arm64 | [proton_vpn-0.1.0.alpha-10-arm64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-10-arm64.hpkg) |
-| x86_64 | [proton_vpn-0.1.0.alpha-10-x86_64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-10-x86_64.hpkg) |
+| arm64 | [proton_vpn-0.1.0.alpha-11-arm64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-11-arm64.hpkg) |
+| x86_64 | [proton_vpn-0.1.0.alpha-11-x86_64.hpkg](https://github.com/airos-works/proton-vpn-airos-app/releases/download/latest/proton_vpn-0.1.0.alpha-11-x86_64.hpkg) |
 
-Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-3574-gfbeb58ce19, arm64 hrev60207-3572-g0b3e554d54.
+Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-3574-gfbeb58ce19, arm64 hrev60207-3574-gfbeb58ce19.
 <!-- airos-ci:latest-builds:end -->
 
 ## Status
